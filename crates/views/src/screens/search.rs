@@ -807,6 +807,10 @@ impl SearchView {
         if Sonora::global(cx).session.read(cx).local_only() {
             return None;
         }
+        // A failed provider must not hide matches already found in the library.
+        if asked && !self.search.read(cx).shown().is_empty() {
+            return None;
+        }
         let offline = Network::lost(cx);
         let (id, reason, retry) = match asked {
             true => {

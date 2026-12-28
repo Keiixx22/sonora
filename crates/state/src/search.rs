@@ -251,19 +251,27 @@ impl Search {
     pub fn ask_after(&mut self, query: &str, suggested: &Entity<Search>, cx: &mut Context<Self>) {
         let query = query.trim();
         let them = suggested.read(cx);
-        if self.query != query && them.served.as_deref() == Some(query) && them.linked.is_none() {
+        let reuse = them.served.as_deref() == Some(query) && them.linked.is_none();
+        if self.query != query && reuse {
             self.catalog = them.catalog.clone();
         }
-        self.ask(query, cx);
+        self.ask_inner(query, reuse, cx);
     }
 
     /// Debounces text searches and resolves active-provider links into metadata and name searches.
     /// Changing the query cancels pending work and signing out clears the results.
     pub fn ask(&mut self, query: &str, cx: &mut Context<Self>) {
+        self.ask_inner(query, false, cx);
+    }
+
+    fn ask_inner(&mut self, query: &str, submitted: bool, cx: &mut Context<Self>) {
         let query = query.trim().to_owned();
         let answered = self.loading || self.served.as_deref() == Some(query.as_str());
         if query == self.query && answered {
             return;
+        }
+        if self.query != query && !submitted {
+            self.catalog.clear();
         }
         self.query = query.clone();
         self.preview_hits = None;
@@ -363,10 +371,15 @@ impl Search {
 
             let (preview, mut updates) = tokio::sync::mpsc::channel(4);
             let request = io.spawn(async move {
-                match suggesting {
-                    true => client.suggest(&asked, preview).await,
-                    false => client.search_with_preview(&asked, preview).await,
-                }
+                let online = async move {
+                    match suggesting {
+                        true => client.suggest(&asked, preview).await,
+                        false => client.search_with_preview(&asked, preview).await,
+                    }
+                };
+                tokio::time::timeout(Duration::from_secs(15), online)
+                    .await
+                    .unwrap_or_else(|_| Found::failed(anyhow::anyhow!("search timed out")))
             });
             let _abort =
                 DropGuard::new(request.abort_handle(), |handle: AbortHandle| handle.abort());

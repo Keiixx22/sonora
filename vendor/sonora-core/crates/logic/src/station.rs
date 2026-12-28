@@ -170,6 +170,12 @@ pub async fn unheard_radio(
         unheard(&mut tracks, heard);
         drop_marked(marks.clone(), &mut tracks).await;
     }
+    if tracks.is_empty() {
+        tracks = radio.autoplay_fallback(seed).await?;
+        unheard(&mut tracks, heard);
+        drop_marked(marks, &mut tracks).await;
+        log::info!("queue: {} eligible autoplay fallback tracks", tracks.len());
+    }
     Ok(tracks)
 }
 
@@ -314,5 +320,45 @@ fn deal(lanes: Vec<Vec<Track>>) -> Vec<Track> {
         if !any {
             return dealt;
         }
+    }
+}
+
+#[cfg(test)]
+mod autoplay_tests {
+    use super::*;
+
+    struct EmptyAfterFiltering;
+
+    #[async_trait::async_trait]
+    impl Radio for EmptyAfterFiltering {
+        async fn track_radio(
+            &self,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<(Vec<Track>, Option<String>)> {
+            Ok((vec![song("heard")], None))
+        }
+
+        async fn autoplay_fallback(&self, _: &str) -> Result<Vec<Track>> {
+            Ok(vec![song("heard"), song("fresh")])
+        }
+    }
+
+    fn song(id: &str) -> Track {
+        Track {
+            id: Some(TrackId::from(id)),
+            playable: true,
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn autoplay_filters_history_before_and_after_fallback() {
+        let heard = HashSet::from([TrackId::from("heard")]);
+        let tracks = unheard_radio(&EmptyAfterFiltering, "seed", &heard, None)
+            .await
+            .unwrap();
+        assert_eq!(tracks.len(), 1);
+        assert_eq!(tracks[0].id, Some(TrackId::from("fresh")));
     }
 }

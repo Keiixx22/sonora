@@ -361,6 +361,13 @@ impl EditorsPicks for SpotifyClient {
 
 #[async_trait]
 impl Radio for SpotifyClient {
+    async fn autoplay_fallback(&self, seed: &str) -> Result<Vec<Track>> {
+        let song = self.track(seed).await?;
+        let artist = song.artist_refs.iter().find_map(|credit| credit.id.as_ref())
+            .context("Spotify autoplay seed has no artist ID")?;
+        self.artist_tracks(artist.as_str()).await
+    }
+
     async fn track_radio(
         &self,
         track_id: &str,

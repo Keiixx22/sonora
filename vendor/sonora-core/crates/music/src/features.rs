@@ -70,6 +70,12 @@ impl Features {
 /// A track can seed a station, which is what fills the queue behind it.
 #[async_trait]
 pub trait Radio: Send + Sync {
+    /// Alternative songs when autoplay filters out the entire station.
+    async fn autoplay_fallback(&self, _seed: &str) -> Result<Vec<Track>> {
+        Ok(Vec::new())
+    }
+
+
     /// The station seeded by `track_id`, from its start or from `from`, a continuation an
     /// earlier call answered with. The continuation that comes back fetches the next stretch,
     /// and `None` means the provider has no more. A provider that serves a station in one go

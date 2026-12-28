@@ -1211,6 +1211,13 @@ impl Playback {
             return self.start(vec![seed.clone()], 0, None, cx);
         }
 
+        if id.is_local() {
+            let library = Sonora::global(cx).library.read(cx);
+            let tracks = logic::queue::local_queue(seed, library.state(Shelf::Local).tracks());
+            log::info!("playback: local search queue, upcoming={}", tracks.len() - 1);
+            return self.start(tracks, 0, None, cx);
+        }
+
         let origin = Origin::radio(&id).named(seed.name.clone());
         if self.client_for(Shelf::of_track(&id), cx).is_none() {
             return;
@@ -2095,7 +2102,16 @@ impl Playback {
             let skip_ai = self.skips_ai(cx);
             let sent = request.clone();
             self.refill = Some(Io::global(cx).load(
-                async move { sent.fetch(&*client, &features, skip_ai).await },
+                async move {
+                    let fetch = sent.fetch(&*client, &features, skip_ai);
+                    if matches!(want, Want::Similar(_)) {
+                        tokio::time::timeout(Duration::from_secs(20), fetch)
+                            .await
+                            .map_err(|_| anyhow::anyhow!("autoplay refill timed out"))?
+                    } else {
+                        fetch.await
+                    }
+                },
                 move |this, answer, cx| this.refilled(request, answer, asked, cx),
                 cx,
             ));
@@ -2158,7 +2174,10 @@ impl Playback {
         }
         match self.queue.update(cx, |queue, cx| queue.go_on(cx)) {
             Some(Onward::Play(track)) => self.load_after(&track, Start::Segue, cx),
-            Some(Onward::End) => self.finish_queue(cx),
+            Some(Onward::End) => {
+                log::info!("playback: queue exhausted, no refill pending");
+                self.finish_queue(cx);
+            }
             None => {}
         }
     }
@@ -2308,7 +2327,7 @@ impl Playback {
             log::info!("playback: advancing to queued track");
             return self.load_after(&track, Start::Segue, cx);
         }
-        log::info!("playback: waiting for queue refill");
+        log::info!("playback: no queued song, autoplay={}", self.queue.read(cx).autoplay());
         self.keep_going(cx);
     }
 

@@ -395,6 +395,22 @@ fn record<'a, O: Clone + PartialEq + 'a>(
 }
 
 /// Whether `track` plays without the account: a file on this disk or a radio station.
+/// A local search pick has no provider radio. Wrap the library once so even
+/// the last match can lead into the other files without repeating the seed.
+pub fn local_queue(seed: &Track, library: &[Track]) -> Vec<Track> {
+    let mut tracks = vec![seed.clone()];
+    let Some(id) = seed.id.as_ref().filter(|id| id.is_local()) else {
+        return tracks;
+    };
+    let start = library.iter().position(|song| song.id.as_ref() == Some(id))
+        .map_or(0, |index| index + 1);
+    let (before, after) = library.split_at(start);
+    tracks.extend(after.iter().chain(before).filter(|song| {
+        song.playable && song.id.as_ref().is_some_and(|other| other.is_local() && other != id)
+    }).cloned());
+    tracks
+}
+
 fn local(track: &Track) -> bool {
     track.id.as_ref().is_some_and(TrackId::plays_locally)
 }
@@ -1909,6 +1925,24 @@ mod tests {
         assert_eq!(super::distance(&song, &other), 0);
         other.artists = "B".into();
         assert_eq!(super::distance(&song, &other), 1);
+    }
+
+    #[test]
+    fn local_search_wraps_from_last_song_and_skips_unplayable_files() {
+        let file = |name: &str| Track {
+            id: Some(TrackId::Local(name.into())),
+            ..track(name)
+        };
+        let mut missing = file("missing");
+        missing.playable = false;
+        let seed = file("last");
+        let library = [file("first"), missing, track("online"), seed.clone()];
+        let queue = super::local_queue(&seed, &library);
+        let mut order = Order::<()>::new(false);
+        assert_eq!(order.start(queue, 0, None), Some(seed.clone()));
+        assert_eq!(order.ended(|_, _| true), Some(file("first")));
+        assert!(order.ended(|_, _| true).is_none());
+        assert_eq!(super::local_queue(&seed, &[]), vec![seed]);
     }
 
     fn entry(id: &str) -> Entry<()> {
