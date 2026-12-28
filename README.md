@@ -25,36 +25,36 @@
 Stream from your favorite services and play local files — all in one **native** app.
 </div>
 
-## Sonora untuk Windows x64 · Fork Keiixx22
+## Sonora for Windows x64 · Keiixx22's fork
 
-**[Unduh installer Sonora 0.55.2 custom.2 untuk Windows x64](https://github.com/Keiixx22/sonora/releases/download/v0.55.2-custom.2/Sonora-Setup-0.55.2-custom.2-x64.exe)** · [Catatan rilis](https://github.com/Keiixx22/sonora/releases/tag/v0.55.2-custom.2)
+**[Download Sonora 0.55.2 custom.2 for Windows x64](https://github.com/Keiixx22/sonora/releases/download/v0.55.2-custom.2/Sonora-Setup-0.55.2-custom.2-x64.exe)** · [Release notes](https://github.com/Keiixx22/sonora/releases/tag/v0.55.2-custom.2)
 
-Tutup Sonora atau Sonora Shuffle jika sedang berjalan, jalankan installer, lalu buka **Sonora** dari Start Menu.
-Versi release ini berjalan tanpa terminal. Installer fork ini belum ditandatangani secara digital.
-Petunjuk WinGet di bawah memasang Sonora resmi.
+Close Sonora or Sonora Shuffle, run the installer, then open **Sonora** from the Start menu.
+This release runs without a terminal window. The installer is unsigned.
+The WinGet command below installs the official Sonora release.
 
-### Perbaikan di custom.2
+### What's new in custom.2
 
-- **Lagu lokal dari Search** kini memakai antrean Library lokal. Jika kamu memilih lagu terakhir,
-  pemutaran berlanjut dari awal daftar dan melewati file yang tidak bisa diputar.
-- **Search** tetap menampilkan hasil yang cocok dari Library saat pencarian online gagal.
-  Sonora membatasi waktu tunggu pencarian online hingga 15 detik.
-- **Autoplay Spotify** mencoba lagu lain dari artis yang sama saat hasil radio kosong atau habis
-  tersaring. Lagu yang sudah diputar tetap disaring.
+- **Local playback** continues through your local library when you pick a song from Search.
+  Picking the last song wraps the queue back to the start. Sonora skips unplayable files.
+- **Search** keeps matching library results visible if the online search fails or times out
+  after 15 seconds.
+- **Spotify Autoplay** tries other songs by the same artist if track radio returns no songs
+  or all its results get filtered out. Songs you've already heard are still excluded.
 
-### Shuffle dan pemutaran Spotify
+### Shuffle and Spotify playback
 
-- **Shuffle** mengacak antrean, lalu memilih dari maksimal 64 kandidat untuk setiap lagu berikutnya.
-  Prioritasnya adalah genre dan artis yang sama, lalu genre yang sama, lalu artis yang sama.
-  Jika metadata tidak tersedia atau tidak ada kecocokan, urutan tetap acak.
-- **Autoplay** mencari hingga tiga halaman rekomendasi tambahan jika semua lagu di halaman awal
-  sudah pernah diputar atau tersaring dan penyedia masih menawarkan halaman berikutnya.
-- **Spotify** mencoba sekali lagi jika pemuatan lagu online melewati 20 detik. Batas waktu ini
-  juga berlaku saat kamu memilih lagu secara manual.
+- **Shuffle** randomizes the queue, then considers up to 64 candidates for each next song.
+  It favors songs that share both genre and artist with the previous song, then genre alone,
+  then artist alone. If no metadata matches, the order stays random.
+- **Autoplay** checks up to three more pages of recommendations when the first page contains
+  only songs you've heard or filtered out and the provider has more to offer.
+- **Spotify** retries once if loading an online track takes longer than 20 seconds.
+  The same timeout applies when you pick a song manually.
 
-Jika pemutar berhenti di `0:00` dan judul lagu pertama masih tampil, catat jam kejadian dan periksa
-`%LOCALAPPDATA%\sonora\sonora.log`. Log mencatat apakah lagu selesai dan apakah pemutar mulai
-beralih ke lagu berikutnya. Perbaikan untuk gejala ini masih perlu dikonfirmasi.
+If playback stops at `0:00` with the first song's title still visible, note the time and check
+`%LOCALAPPDATA%\sonora\sonora.log`. The log shows whether the song ended and whether Sonora
+started the next track. We're still investigating this issue.
 
 ---
 
