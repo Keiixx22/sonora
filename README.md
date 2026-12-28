@@ -25,6 +25,30 @@
 Stream from your favorite services and play local files — all in one **native** app.
 </div>
 
+## Sonora untuk Windows x64 · Fork Keiixx22
+
+**[Unduh installer Sonora 0.55.2 untuk Windows x64](https://github.com/Keiixx22/sonora/releases/download/v0.55.2-custom.1/Sonora-Setup-0.55.2-x64.exe)** · [Catatan rilis](https://github.com/Keiixx22/sonora/releases/tag/v0.55.2-custom.1)
+
+Tutup Sonora Shuffle jika sedang berjalan, jalankan installer, lalu buka **Sonora** dari Start Menu.
+Versi release ini berjalan tanpa terminal. Installer fork ini belum ditandatangani secara digital.
+Petunjuk WinGet di bawah memasang Sonora resmi.
+
+### Shuffle dan pemutaran Spotify
+
+- **Shuffle** mengacak antrean, lalu memilih dari maksimal 64 kandidat untuk setiap lagu berikutnya.
+  Prioritasnya adalah genre dan artis yang sama, lalu genre yang sama, lalu artis yang sama.
+  Jika metadata tidak tersedia atau tidak ada kecocokan, urutan tetap acak.
+- **Autoplay** mencari hingga tiga halaman rekomendasi tambahan jika semua lagu di halaman awal
+  sudah pernah diputar atau tersaring dan penyedia masih menawarkan halaman berikutnya.
+- **Spotify** mencoba sekali lagi jika pemuatan lagu online melewati 20 detik. Batas waktu ini
+  juga berlaku saat kamu memilih lagu secara manual.
+
+Jika pemutar berhenti di `0:00` dan judul lagu pertama masih tampil, catat jam kejadian dan periksa
+`%LOCALAPPDATA%\sonora\sonora.log`. Log mencatat apakah lagu selesai dan apakah pemutar mulai
+beralih ke lagu berikutnya. Perbaikan untuk gejala ini masih perlu dikonfirmasi.
+
+---
+
 <div align="center">
     <table>
       <tr>
