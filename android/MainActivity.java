@@ -43,9 +43,10 @@ public class MainActivity extends Activity {
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(size);
-        view.setTextColor(bold ? 0xfffaf9ff : 0xffc9c5dc);
+        view.setTextColor(bold ? 0xfffafafa : 0xffa9a9a9);
         if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setMaxLines(2);
+        view.setSingleLine();
+        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
         return view;
     }
 
@@ -57,57 +58,154 @@ public class MainActivity extends Activity {
         return button;
     }
 
+    private android.graphics.drawable.GradientDrawable surface(int color, int radius) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private int icon(String name) {
+        return getResources().getIdentifier(name, "drawable", getPackageName());
+    }
+
+    private void glyph(TextView view, String name, int tint) {
+        android.graphics.drawable.Drawable image = getDrawable(icon(name)).mutate();
+        image.setBounds(0, 0, dp(23), dp(23));
+        image.setTint(tint);
+        view.setCompoundDrawables(image, null, null, null);
+        view.setPadding(dp(13), 0, dp(12), 0);
+    }
+
+    private Button control(String description, String name, View.OnClickListener click) {
+        Button key = button("", click);
+        key.setContentDescription(description);
+        key.setBackground(surface(0xff262626, 24));
+        glyph(key, name, 0xffffffff);
+        return key;
+    }
+
+    private void playIcon(String description) {
+        play.setContentDescription(description);
+        glyph(play, description.equals("Jeda") ? "pause" : "play", 0xff101010);
+    }
+
+    private final android.util.LruCache<Long, android.graphics.Bitmap> covers = new android.util.LruCache<>(64);
+
+    private void cover(ImageView image, Song song) {
+        image.setTag(song.id);
+        android.graphics.Bitmap cached = covers.get(song.id);
+        if (cached != null) {
+            image.setImageBitmap(cached);
+            return;
+        }
+        image.setImageResource(icon("music"));
+        worker.execute(() -> {
+            if (isDestroyed()) return;
+            try {
+                android.graphics.Bitmap bitmap = getContentResolver().loadThumbnail(
+                    ContentUris.withAppendedId(Media.EXTERNAL_CONTENT_URI, song.id),
+                    new android.util.Size(160, 160), null);
+                covers.put(song.id, bitmap);
+                runOnUiThread(() -> {
+                    if (Long.valueOf(song.id).equals(image.getTag())) image.setImageBitmap(bitmap);
+                });
+            } catch (IOException | RuntimeException ignored) {
+                // Tracks without embedded art keep their note icon.
+            }
+        });
+    }
+
+    private ImageView artwork(int size) {
+        ImageView image = new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        image.setBackground(surface(0xff303030, 8));
+        image.setClipToOutline(true);
+        image.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return image;
+    }
+
+    private ImageView now;
+    private ListView songs;
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(0xff13121c);
+        page.setBackgroundColor(0xff0b0b0b);
         page.setOnApplyWindowInsetsListener((view, insets) -> {
             android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-            view.setPadding(dp(18) + bars.left, dp(16) + bars.top, dp(12) + bars.right, bars.bottom + dp(12));
+            view.setPadding(dp(18) + bars.left, dp(16) + bars.top, dp(18) + bars.right, bars.bottom + dp(12));
             return insets;
         });
         LinearLayout header = new LinearLayout(this);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         ImageView logo = new ImageView(this);
         logo.setImageResource(getApplicationInfo().icon);
-        header.addView(logo, dp(42), dp(42));
-        TextView brand = label("  Sonora", 28, true);
+        header.addView(logo, dp(34), dp(34));
+        TextView brand = label("  Sonora", 24, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         shuffle = new ToggleButton(this);
-        shuffle.setTextOff("Shuffle");
-        shuffle.setTextOn("Shuffle ✓");
-        shuffle.setChecked(false);
+        shuffle.setTextOff("");
+        shuffle.setTextOn("");
+        shuffle.setText("");
+        shuffle.setContentDescription("Acak lagu");
+        shuffle.setBackground(surface(0xff262626, 24));
+        glyph(shuffle, "shuffle", 0xffdddddd);
         shuffle.setAllCaps(false);
         shuffle.setOnCheckedChangeListener((v, on) -> {
+            shuffle.setBackground(surface(on ? 0xfffafafa : 0xff262626, 24));
+            glyph(shuffle, "shuffle", on ? 0xff111111 : 0xffdddddd);
             if (queue.songs.isEmpty()) return;
             if (on) queue.shuffleRest();
             else queue.start(library, queue.songs.get(queue.index), false);
             showStatus();
         });
-        header.addView(shuffle);
+        header.addView(shuffle, dp(48), dp(48));
         page.addView(header);
         search = new SearchView(this);
         search.setIconifiedByDefault(false);
         search.setQueryHint("Cari judul, artis, atau album");
-        page.addView(search);
+        search.setBackground(surface(0xff202020, 24));
+        LinearLayout.LayoutParams field = new LinearLayout.LayoutParams(-1, dp(48));
+        field.setMargins(0, dp(16), 0, dp(20));
+        page.addView(search, field);
+        search.clearFocus();
+        page.addView(label("Lagu lokal", 24, true));
         status = label("Pustaka lokal", 14, false);
+        status.setPadding(0, dp(4), 0, dp(12));
         page.addView(status);
         access = button("Izinkan akses audio", v -> requestPermissions(new String[]{permission}, 1));
         page.addView(access);
         ListView list = new ListView(this);
+        songs = list;
+        list.setDivider(null);
         adapter = new ArrayAdapter<Song>(this, 0, matches) {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
                 LinearLayout row = (LinearLayout) recycled;
                 if (row == null) {
                     row = new LinearLayout(MainActivity.this);
-                    row.setOrientation(LinearLayout.VERTICAL);
-                    row.setPadding(0, dp(12), 0, dp(12));
-                    row.addView(label("", 17, true));
-                    row.addView(label("", 14, false));
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setPadding(0, dp(8), 0, dp(8));
+                    row.addView(artwork(50));
+                    LinearLayout meta = new LinearLayout(MainActivity.this);
+                    meta.setOrientation(LinearLayout.VERTICAL);
+                    meta.setPadding(dp(14), 0, dp(8), 0);
+                    meta.addView(label("", 16, true));
+                    meta.addView(label("", 14, false));
+                    row.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+                    ImageView active = new ImageView(MainActivity.this);
+                    active.setImageResource(icon("list_music"));
+                    row.addView(active, dp(22), dp(22));
                 }
                 Song song = getItem(position);
-                ((TextView) row.getChildAt(0)).setText(song.title);
-                ((TextView) row.getChildAt(1)).setText(song.artist.isEmpty() ? "Artis tidak diketahui" : song.artist);
+                cover((ImageView) row.getChildAt(0), song);
+                LinearLayout meta = (LinearLayout) row.getChildAt(1);
+                ((TextView) meta.getChildAt(0)).setText(song.title);
+                ((TextView) meta.getChildAt(1)).setText(song.artist.isEmpty() ? "Artis tidak diketahui" : song.artist);
+                boolean selected = !queue.songs.isEmpty() && queue.songs.get(queue.index).id == song.id;
+                row.getChildAt(2).setVisibility(selected ? View.VISIBLE : View.GONE);
                 return row;
             }
         };
@@ -124,23 +222,44 @@ public class MainActivity extends Activity {
         });
         title = label("Pilih lagu", 19, true);
         artist = label("", 14, false);
-        page.addView(title);
-        page.addView(artist);
-        LinearLayout controls = new LinearLayout(this);
-        play = button("Putar", v -> {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setBackground(surface(0xff202020, 20));
+        dock.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        dock.setPadding(dp(10), dp(12), dp(6), dp(12));
+        now = artwork(42);
+        now.setImageResource(getApplicationInfo().icon);
+        dock.addView(now);
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(10), 0, 0, 0);
+        title.setTextSize(15);
+        artist.setTextSize(12);
+        artist.setText("Sonora");
+        info.addView(title);
+        info.addView(artist);
+        dock.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        info.setOnClickListener(v -> {
+            if (queue.songs.isEmpty()) return;
+            search.setQuery("", false);
+            search.clearFocus();
+            songs.smoothScrollToPosition(matches.indexOf(queue.songs.get(queue.index)));
+        });
+        play = control("Putar", "play", v -> {
             if (player == null) open();
             else if (ready && player.isPlaying()) pause();
             else if (ready) resumeSong();
         });
-        controls.addView(button("Sebelumnya", v -> {
+        play.setBackground(surface(0xfffafafa, 24));
+        playIcon("Putar");
+        dock.addView(control("Sebelumnya", "skip_back", v -> {
             if (!queue.songs.isEmpty()) {
                 queue.index = Math.max(0, queue.index - 1);
                 open();
             }
-        }), new LinearLayout.LayoutParams(0, -2, 1));
-        controls.addView(play, new LinearLayout.LayoutParams(0, -2, 1));
-        controls.addView(button("Berikutnya", v -> advance(false)), new LinearLayout.LayoutParams(0, -2, 1));
-        page.addView(controls);
+        }), dp(48), dp(48));
+        dock.addView(play, dp(48), dp(48));
+        dock.addView(control("Berikutnya", "skip_forward", v -> advance(false)), dp(48), dp(48));
+        page.addView(dock);
         setContentView(page);
         if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) scan();
         else access.performClick();
@@ -201,10 +320,12 @@ public class MainActivity extends Activity {
         if (queue.songs.isEmpty()) return;
         release();
         Song song = queue.songs.get(queue.index);
+        cover(now, song);
+        adapter.notifyDataSetChanged();
         title.setText(song.title);
         artist.setText(song.artist);
         showStatus();
-        play.setText("Memuat…");
+        playIcon("Memuat…");
         MediaPlayer next = new MediaPlayer();
         player = next;
         next.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -213,7 +334,7 @@ public class MainActivity extends Activity {
             if (player == p) {
                 ready = true;
                 if (isResumedForPlayback) resumeSong();
-                else play.setText("Putar");
+                else playIcon("Putar");
             }
         });
         next.setOnCompletionListener(p -> { if (player == p) advance(false); });
@@ -235,19 +356,19 @@ public class MainActivity extends Activity {
             queue.index++;
             title.post(playNext);
         } else if (!queue.songs.isEmpty()) {
-            play.setText("Putar lagi");
+            playIcon("Putar lagi");
             status.setText(failed ? "File tidak dapat diputar" : "Antrean selesai");
         }
     }
 
     private void resumeSong() {
         player.start();
-        play.setText("Jeda");
+        playIcon("Jeda");
     }
 
     private void pause() {
         player.pause();
-        play.setText("Putar");
+        playIcon("Putar");
     }
 
     private void release() {
